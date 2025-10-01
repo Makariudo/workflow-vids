@@ -1,0 +1,638 @@
+{
+  "name": "Keyword Quote Selection",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "quotes/ingest",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "responseData": "allEntries",
+        "options": {
+          "binaryData": false
+        }
+      },
+      "id": "1",
+      "name": "Keyword Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "keywordQuoteIngest"
+    },
+    {
+      "parameters": {
+        "functionCode": "const payload = $json.body ?? $json;\nconst query = $json.query ?? {};\nconst keywordRaw = (payload?.keyword ?? query?.keyword ?? '').toString();\nconst keyword = keywordRaw.trim();\nif (!keyword) {\n  return [{ error: 'Keyword is required', httpStatus: 400 }];\n}\nreturn [{ keyword, httpStatus: 202 }];"
+      },
+      "id": "2",
+      "name": "Normalize Keyword",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 2,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "booleans": [],
+          "strings": [
+            {
+              "value1": "={{$json.keyword}}",
+              "operation": "isEmpty"
+            }
+          ]
+        }
+      },
+      "id": "3",
+      "name": "Keyword Provided?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "number": [
+            {
+              "name": "statusCode",
+              "value": 400
+            }
+          ],
+          "string": [
+            {
+              "name": "message",
+              "value": "Missing keyword in payload. Provide { \"keyword\": \"discipline\" }."
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "Missing Keyword Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        840,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "responseCode": "={{$json.statusCode}}",
+        "responseBody": "={{ {\"error\": $json.message} }}"
+      },
+      "id": "5",
+      "name": "Respond Missing Keyword",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.quotable.io/search/quotes",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "options": {},
+        "queryParameters": [
+          {
+            "name": "query",
+            "value": "={{$json.keyword}}"
+          },
+          {
+            "name": "limit",
+            "value": "5"
+          }
+        ]
+      },
+      "id": "6",
+      "name": "Fetch Quotes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        840,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const results = ($json.results ?? []).slice(0, 5);\nif (!results.length) {\n  return [{ keyword: $json.keyword, hasQuotes: false }];\n}\nconst selections = results.map((quote, index) => ({\n  index: index + 1,\n  id: quote._id,\n  content: quote.content,\n  author: quote.author\n}));\nconst lines = selections.map(sel => `${sel.index}) \"${sel.content}\" - ${sel.author}`);\nconst text = [`Keyword: ${$json.keyword}`, '', ...lines, '', 'Choisis une citation pour continuer :'].join('\n');\nconst inlineKeyboard = selections.map(sel => [{ text: `${sel.index}. ${sel.author}`, callback_data: sel.id }]);\nreturn [{\n  keyword: $json.keyword,\n  selections,\n  messageText: text,\n  replyMarkup: { inline_keyboard: inlineKeyboard },\n  hasQuotes: true\n}];"
+      },
+      "id": "7",
+      "name": "Compose Telegram Message",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "booleans": [],
+          "strings": [
+            {
+              "value1": "={{$json.hasQuotes}}",
+              "operation": "notEqual",
+              "value2": "true"
+            }
+          ]
+        }
+      },
+      "id": "8",
+      "name": "Quotes Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "number": [
+            {
+              "name": "statusCode",
+              "value": 404
+            }
+          ],
+          "string": [
+            {
+              "name": "message",
+              "value": "Aucune citation trouvee pour ce mot-cle."
+            }
+          ]
+        }
+      },
+      "id": "9",
+      "name": "No Quotes Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "responseCode": "={{$json.statusCode}}",
+        "responseBody": "={{ {\"error\": $json.message} }}"
+      },
+      "id": "10",
+      "name": "Respond No Quotes",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage'}}",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={{ { \n  chat_id: $env.TELEGRAM_CHAT_ID, \n  text: $json.messageText, \n  reply_markup: $json.replyMarkup\n} }}"
+      },
+      "id": "11",
+      "name": "Send Telegram Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        1440,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{\n  status: 'message-sent',\n  keyword: $json.selections?.[0]?.keyword ?? $items(0).item.keyword,\n  telegramMessageId: $json.result?.message_id ?? $json.message_id ?? null,\n  selections: $items(0).item.selections\n}];"
+      },
+      "id": "12",
+      "name": "Build Webhook Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "responseCode": 202,
+        "responseBody": "={{$json}}"
+      },
+      "id": "13",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "path": "quotes/selection",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "responseData": "allEntries",
+        "options": {
+          "binaryData": false
+        }
+      },
+      "id": "14",
+      "name": "Selection Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        680
+      ],
+      "webhookId": "keywordQuoteSelection"
+    },
+    {
+      "parameters": {
+        "functionCode": "const body = $json.body ?? $json;\nconst callback = body.callback_query ?? null;\nif (!callback) {\n  return [{ httpStatus: 400, error: 'Payload is not a Telegram callback query.' }];\n}\nconst quoteId = callback.data;\nconst keyword = (callback.message?.text ?? '').split('\n')[0].replace('Keyword: ', '').trim();\nreturn [{\n  httpStatus: 200,\n  quoteId,\n  keyword,\n  callbackQueryId: callback.id,\n  chatId: callback.message?.chat?.id,\n  messageId: callback.message?.message_id\n}];"
+      },
+      "id": "15",
+      "name": "Parse Selection",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 2,
+      "position": [
+        420,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "booleans": [],
+          "strings": [
+            {
+              "value1": "={{$json.quoteId}}",
+              "operation": "isEmpty"
+            }
+          ]
+        }
+      },
+      "id": "16",
+      "name": "Quote ID Present?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        640,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "number": [
+            {
+              "name": "statusCode",
+              "value": 400
+            }
+          ],
+          "string": [
+            {
+              "name": "message",
+              "value": "Invalid callback payload."
+            }
+          ]
+        }
+      },
+      "id": "17",
+      "name": "Invalid Callback Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        840,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "responseCode": "={{$json.statusCode}}",
+        "responseBody": "={{ {\"error\": $json.message} }}"
+      },
+      "id": "18",
+      "name": "Respond Invalid Callback",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.quotable.io/quotes/{{$json.quoteId}}",
+        "responseFormat": "json",
+        "jsonParameters": false,
+        "options": {}
+      },
+      "id": "19",
+      "name": "Fetch Selected Quote",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        840,
+        780
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/answerCallbackQuery'}}",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={{ {\n  callback_query_id: $items(0).item.callbackQueryId,\n  text: 'Citation selectionnee !',\n  show_alert: false\n} }}"
+      },
+      "id": "20",
+      "name": "Answer Callback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        1040,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "quoteId",
+              "value": "={{$json._id}}"
+            },
+            {
+              "name": "quote",
+              "value": "={{$json.content}}"
+            },
+            {
+              "name": "author",
+              "value": "={{$json.author}}"
+            },
+            {
+              "name": "keyword",
+              "value": "={{$items(0, 0).item.keyword}}"
+            }
+          ]
+        }
+      },
+      "id": "21",
+      "name": "Prepare Step 6 Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        780
+      ]
+    },
+    {
+      "parameters": {
+        "responseCode": 200,
+        "responseBody": "={{$json}}"
+      },
+      "id": "22",
+      "name": "Respond Selection",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        780
+      ]
+    }
+  ],
+  "connections": {
+    "Keyword Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Keyword",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Keyword": {
+      "main": [
+        [
+          {
+            "node": "Keyword Provided?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword Provided?": {
+      "main": [
+        [
+          {
+            "node": "Missing Keyword Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Quotes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Missing Keyword Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Missing Keyword",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Quotes": {
+      "main": [
+        [
+          {
+            "node": "Compose Telegram Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "Quotes Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quotes Found?": {
+      "main": [
+        [
+          {
+            "node": "No Quotes Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Telegram Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Quotes Response": {
+      "main": [
+        [
+          {
+            "node": "Respond No Quotes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "Build Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Webhook Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selection Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse Selection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Selection": {
+      "main": [
+        [
+          {
+            "node": "Quote ID Present?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quote ID Present?": {
+      "main": [
+        [
+          {
+            "node": "Invalid Callback Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Selected Quote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invalid Callback Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Invalid Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Selected Quote": {
+      "main": [
+        [
+          {
+            "node": "Answer Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Callback": {
+      "main": [
+        [
+          {
+            "node": "Prepare Step 6 Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Step 6 Payload": {
+      "main": [
+        [
+          {
+            "node": "Respond Selection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Europe/Paris"
+  },
+  "id": null
+}
+
+
+
+
