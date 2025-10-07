@@ -1,4 +1,4 @@
-FROM n8nio/n8n:1.61.0
+FROM n8nio/n8n:latest
 
 USER root
 COPY docker/init-workflow.sh /docker-entrypoint-initn8n.d/10-import-workflow.sh
