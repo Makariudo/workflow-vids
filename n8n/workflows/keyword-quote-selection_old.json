@@ -1,0 +1,662 @@
+{
+  "name": "Keyword Quote Selection",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "quotes/ingest",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Keyword Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        208,
+        304
+      ],
+      "webhookId": "keywordQuoteIngest"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "booleans": [],
+          "strings": [
+            {
+              "value1": "={{$json.keyword}}",
+              "operation": "isEmpty"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3",
+      "name": "Keyword Provided?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        640,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "number": [
+            {
+              "name": "statusCode",
+              "value": 400
+            }
+          ],
+          "string": [
+            {
+              "name": "message",
+              "value": "Missing keyword in payload. Provide { \"keyword\": \"discipline\" }."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4",
+      "name": "Missing Keyword Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        848,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "5",
+      "name": "Respond Missing Keyword",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://api.quotable.io/search/quotes",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.body.keyword }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6",
+      "name": "Fetch Quotes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        848,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "booleans": [],
+          "strings": [
+            {
+              "value1": "={{$json.hasQuotes}}",
+              "operation": "notEqual",
+              "value2": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8",
+      "name": "Quotes Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "number": [
+            {
+              "name": "statusCode",
+              "value": 404
+            }
+          ],
+          "string": [
+            {
+              "name": "message",
+              "value": "Aucune citation trouvee pour ce mot-cle."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9",
+      "name": "No Quotes Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "10",
+      "name": "Respond No Quotes",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{$env.TELEGRAM_BOT_TOKEN}}/sendMessage\n",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{$env.TELEGRAM_CHAT_ID}}"
+            },
+            {
+              "name": "text",
+              "value": "={{$json.text}}"
+            },
+            {
+              "name": "reply_markup",
+              "value": "={{JSON.stringify($json.reply_markup)}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "11",
+      "name": "Send Telegram Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        1376,
+        1072
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "13",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1632,
+        1072
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "quoteId",
+              "value": "={{$json._id}}"
+            },
+            {
+              "name": "quote",
+              "value": "={{$json.content}}"
+            },
+            {
+              "name": "author",
+              "value": "={{$json.author}}"
+            },
+            {
+              "name": "keyword",
+              "value": "={{$items(0, 0).item.keyword}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "21",
+      "name": "Prepare Step 6 Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        2496,
+        1104
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "22",
+      "name": "Respond Selection",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        2992,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json.results.slice(0, 5); // on garde les 5 premières\n\n// Générer le texte du message\nconst messageText = data\n  .map(\n    (r, i) => `${i + 1}. \"${r.content}\" — ${r.author}`\n  )\n  .join('\\n\\n');\n\n// Générer les boutons (1 seule ligne de 5 boutons numérotés)\nconst replyMarkup = {\n  inline_keyboard: [\n    data.map((r, i) => ({\n      text: `${i + 1}`,\n      callback_data: `CITATION_${i + 1}`\n    }))\n  ]\n};\n\n// Sortie\nreturn [\n  {\n    json: {\n      text: messageText,\n      reply_markup: replyMarkup\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        912
+      ],
+      "id": "3289354f-b51c-41bb-8374-e2b0c99df8e0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "model": "gpt-oss:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        2192,
+        688
+      ],
+      "id": "05e01856-cefc-494f-9981-463c511894c2",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "TGOBR3FVmLeW7vQN",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [ { json: $json.results[0] } ];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        480
+      ],
+      "id": "f9e24c7a-3311-49c2-9f1b-03004e47cc19",
+      "name": "Pick first one 'temp'"
+    },
+    {
+      "parameters": {
+        "promptType": "=={{$json.prompt}}",
+        "text": "=={{$json.prompt}}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2208,
+        416
+      ],
+      "id": "06ccf52d-8e15-4269-8897-e77d4e5fe04e",
+      "name": "Traductor Ollama"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "79266527-2bf3-4481-87b3-307980b910c5",
+              "name": "prompt",
+              "value": "={{\n  `Tu es un traducteur littéraire expert. \n  Ton rôle est de traduire la citation suivante en français tout en conservant son ton, son intensité et la voix de l'auteur.\n\n  Citation : \"${$json.content}\"\n  Auteur : ${$json.author}\nRetourne moi la réponse au format json avec les fields author et content sans autre imbrication.\n`\n}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2000,
+        432
+      ],
+      "id": "41365e1e-b64e-4b0c-a94b-41f14305f0a1",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "Tu es un assistant qui prend en entrée une citation d'un auteur.\nTu dois dans un premier temps trouver sur wikipedia l'image du portrait de notre auteur.\nUne fois ceci fait, renvoie moi la réponse sous format json avec les fields:\nauthor, image et content."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        2512,
+        416
+      ],
+      "id": "2563b6b6-b099-43c7-8526-663630af41f8",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        2464,
+        864
+      ],
+      "id": "c6f23610-3214-4a8a-b877-0dca0f73a3cc",
+      "name": "Ollama Chat Model1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "TGOBR3FVmLeW7vQN",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "=={{ \"session_\" + $execution.id }}\n",
+        "contextWindowLength": 12
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        2576,
+        864
+      ],
+      "id": "6822a730-ca31-4e10-bd9d-262ccc813268",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.toolWikipedia",
+      "typeVersion": 1,
+      "position": [
+        2704,
+        864
+      ],
+      "id": "1cc3b367-9bd5-4e6d-ae2e-65a036dc8623",
+      "name": "Wikipedia"
+    },
+    {
+      "parameters": {
+        "model": "gpt-oss:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        2352,
+        864
+      ],
+      "id": "6e2d8458-40ad-4c36-963a-cffe7d9668eb",
+      "name": "Ollama Chat Model2",
+      "credentials": {
+        "ollamaApi": {
+          "id": "TGOBR3FVmLeW7vQN",
+          "name": "Ollama account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Keyword Webhook": {
+      "main": [
+        [
+          {
+            "node": "Keyword Provided?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword Provided?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Quotes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Missing Keyword Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Missing Keyword Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Missing Keyword",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Quotes": {
+      "main": [
+        [
+          {
+            "node": "Quotes Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quotes Found?": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Pick first one 'temp'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Quotes Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Quotes Response": {
+      "main": [
+        [
+          {
+            "node": "Respond No Quotes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Step 6 Payload": {
+      "main": [
+        []
+      ]
+    },
+    "Respond Missing Keyword": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Traductor Ollama",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick first one 'temp'": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Traductor Ollama": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Traductor Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond Selection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wikipedia": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Europe/Paris"
+  },
+  "versionId": "eed6c15a-2d97-416e-8911-b7187e516b3d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "23577e07738c463ad327577064fc80490ba35c648b2843f35791199683dc2d45"
+  },
+  "id": "VGEZWSiksAYMCZXA",
+  "tags": []
+}
